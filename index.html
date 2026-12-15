@@ -587,6 +587,7 @@ var Parser = (function () {
       const w = words(l.text).length;
       if (w > 9 || /[.?!]$/.test(l.text) || l.text.length > 70) continue;
       if (/^rest\b/i.test(stripCode(l.text).name)) continue;
+      if (/^[a-z]/.test(l.text) || /\.\s+[A-Za-z]/.test(l.text)) continue; // sentence fragments are not exercise names
       const sc = stripCode(l.text); const cn = cleanName(sc.name);
       if (!/[a-z]{2}/i.test(cn.name)) continue;
       kind[i] = 'exhead'; kind[i + 1] = 'dose';
@@ -664,6 +665,7 @@ var Parser = (function () {
         if (kind[i]) continue;
         const l = lines[i];
         const t = l.text;
+        if (/^[a-z]/.test(t) || /\.(?!\d)/.test(t)) continue; // sentence fragments (periods in decimals like 1.5 min are fine)
         if (/[.?!]$/.test(t) && words(t).length > 6) continue;
         if (words(t).length > 14) continue;
         if (reRestLine.test(t) && words(t).length <= 8) { kind[i] = 'rest'; continue; }
@@ -680,6 +682,7 @@ var Parser = (function () {
         let cn = cleanName(sc.name.replace(/\s[-–—:|]\s/g, ' ').replace(/\b(of|x|×|for|reps?|sets?)\s*$/i, '').trim());
         cn.name = cn.name.replace(/^(of|x|×|for)\s+/i, '').replace(/\s*[,;:]\s*$/, '').trim();
         if (!/[a-z]{2}/i.test(cn.name)) continue;
+        if ((cn.name.match(/[a-z]/gi) || []).length < 3 || /\.$/.test(cn.name)) continue; // too short, or ends in a lone period
         const nw = words(cn.name).length;
         if (nw > 7 || cn.name.length > 55) continue;
         if (/^(hold|rest|repeat|breathe|then|keep|do|start|perform|complete|take|walk for|aim)\b/i.test(cn.name) && nw > 3) continue;
@@ -2244,43 +2247,106 @@ float wOf(int i){ if(i==1) return vW0.y; if(i==2) return vW0.z; if(i==3) return 
 var Coach = (function () {
   // exercise name -> movement (first match wins; more specific first)
   const KEYS = [
-    ['breathe', /belly breath|diaphragm|breathing|box breath|crocodile breath/], ['catcow', /cat[\s-]?cow|cat[\s-]camel|\bcat\b|\bcow\b/],
-    ['childpose', /child'?s?\s*pose|balasana|prayer stretch|extended child/], ['figure4', /figure[\s-]?(4|four)|piriformis|pigeon|glute stretch/],
-    ['happybaby', /happy\s*baby/], ['kneestochest', /knees?[\s-]to[\s-]chest|knee hugs?|double knee/],
-    ['hipflexor', /hip flexor|kneeling lunge stretch|couch stretch|psoas|half[\s-]kneeling/], ['supinetwist', /(supine|lying|knee|spinal|lower back) (twist|rotation)|windshield/],
-    ['pelvictilt', /pelvic tilt|pelvic rock/], ['sideplankknee', /side[\s-]?plank.*(knee|modified)|(modified|kneeling) side[\s-]?plank/], ['sideplank', /side[\s-]?plank/],
-    ['shouldertaps', /shoulder tap/], ['climber', /mountain\s*climb/], ['burpee', /burpee|squat thrust/], ['jumpsquat', /jump(ing)? squat|squat jump/],
-    ['kneepushup', /(knee|kneeling|modified) push[\s-]?ups?/], ['inclinepushup', /(incline|wall|bench|counter|elevated) push[\s-]?ups?/],
-    ['pushup', /push[\s-]?ups?|press[\s-]?ups?(?! stretch)/], ['highplank', /high plank|straight[\s-]arm plank|plank on (your )?hands/], ['plank', /plank|forearm hold/],
-    ['hollowhold', /hollow/], ['birddog', /bird[\s-]?dog/], ['deadbug', /dead[\s-]?bug/], ['bicycle', /bicycle/], ['russiantwist', /russian twist|seated twist/],
-    ['situp', /sit[\s-]?ups?|v[\s-]?ups?/], ['crunch', /crunch|curl[\s-]?ups?|ab curl/], ['flutter', /flutter|scissor/],
-    ['sidelegraise', /side[\s-]?lying (leg|hip)|side leg (raise|lift)|lateral leg raise|hip abduction/], ['clamshell', /clam/],
-    ['legraise', /leg raise|leg lift/], ['firehydrant', /fire hydrant/], ['donkeykick', /donkey|quadruped (hip )?extension|glute kick[\s-]?back/],
-    ['singlelegbridge', /(single|one)[\s-]leg(ged)? (glute |hip )?bridge/], ['bridge', /bridge|hip thrust/],
-    ['superman', /superman|swimmer|back extension|prone (y|t|w)\b|reverse snow angel/], ['cobra', /cobra|sphinx|upward dog|press[\s-]?up stretch|prone press/],
-    ['floorpress', /floor press|chest press|bench press/], ['dips', /\bdips?\b/], ['stepup', /step[\s-]?ups?|box step/],
-    ['row1arm', /(one|single|1)[\s-]arm.*row|bench.*row|supported row|kneeling row/], ['reversefly', /reverse fl(y|ies)|rear delt/], ['row', /\brows?\b/],
-    ['press', /overhead press|shoulder press|military|arnold|\bpress\b/], ['lateralraise', /lateral raise|side raise|lat raise/], ['frontraise', /front raise/],
-    ['hammercurl', /hammer/], ['curl', /curls?\b/], ['tricepext', /tricep|skull ?crusher|french press/], ['shrug', /shrug/],
-    ['kbswing', /swing/], ['sldl', /single[\s-]leg (romanian )?(deadlift|rdl)|airplane|one[\s-]leg(ged)? deadlift/], ['goodmorning', /good ?morning/],
-    ['rdl', /romanian|\brdl\b|stiff[\s-]leg|deadlift|hip hinge|\bhinge/], ['goblet', /goblet/], ['sumosquat', /sumo|pli[eé]/], ['wallsit', /wall sit|wall squat/],
-    ['splitsquat', /split squat|bulgarian/], ['sidelunge', /side lunge|lateral lunge|cossack/], ['reverselunge', /reverse lunge|backward lunge|step[\s-]?back lunge/],
-    ['lunge', /lunge/], ['squat', /squat|sit to stand|chair stand/], ['calfraise', /calf|heel raise|toe raise/], ['jack', /jumping jack|star jump|\bjacks\b/],
-    ['skater', /skater/], ['highknees', /high knee/], ['buttkicks', /butt kick|heel flick/], ['jog', /\bjog|\brun|sprint/], ['march', /march|walk|step in place|steps?\b/],
-    ['armcircles', /arm circle|shoulder circle|arm swing/], ['quadstretch', /quad(ricep)?s? stretch/], ['forwardfold', /seated (forward )?fold|sit and reach|seated hamstring|long sit/],
-    ['toetouch', /toe touch|standing (forward )?fold|hamstring stretch|rag ?doll|forward fold|forward bend/], ['butterfly', /butterfly|bound angle|groin stretch|adductor stretch/],
-    ['chestopener', /chest (opener|stretch)|doorway|pec(toral)? stretch/], ['crossbody', /cross[\s-]body|shoulder stretch|posterior shoulder/], ['neckstretch', /neck/],
-    ['sidebend', /side bend|lateral bend|side stretch/], ['torsotwist', /torso twist|trunk rotation|standing twist|rotation/], ['reachup', /reach|overhead stretch|stretch/],
+    ['breathe', /belly breath|diaphragm|breathing|box breath|crocodile breath|hand on your chest|one on your belly|inhale.*exhale/],
+    ['catcow', /cat[\s-]?cow|cat[\s-]camel|\bcat\b|\bcow\b|arch.*round.*back/],
+    ['childpose', /child'?s?\s*pose|balasana|prayer stretch|extended child|hips.*heels.*forehead/],
+    ['figure4', /figure[\s-]?(4|four)|piriformis|pigeon|glute stretch|ankle.*opposite knee/],
+    ['happybaby', /happy\s*baby/],
+    ['kneestochest', /knees?[\s-]to[\s-]chest|knee hugs?|double knee|hug.*shins?/],
+    ['hipflexor', /hip flexor|kneeling lunge stretch|couch stretch|psoas|half[\s-]kneeling/],
+    ['supinetwist', /(supine|lying|knee|spinal|lower back) (twist|rotation)|windshield/],
+    ['pelvictilt', /pelvic tilt|pelvic rock|flatten.*lower back/],
+    ['sideplankknee', /side[\s-]?plank.*(knee|modified)|(modified|kneeling) side[\s-]?plank/],
+    ['sideplank', /side[\s-]?plank/],
+    ['shouldertaps', /shoulder tap/],
+    ['climber', /mountain\s*climb/],
+    ['burpee', /burpee|squat thrust/],
+    ['jumpsquat', /jump(ing)? squat|squat jump/],
+    ['kneepushup', /(knee|kneeling|modified) push[\s-]?ups?/],
+    ['inclinepushup', /(incline|wall|bench|counter|elevated) push[\s-]?ups?/],
+    ['pushup', /push[\s-]?ups?|press[\s-]?ups?(?! stretch)/],
+    ['highplank', /high plank|straight[\s-]arm plank|plank on (your )?hands/],
+    ['plank', /plank|forearm hold/],
+    ['hollowhold', /hollow/],
+    ['birddog', /bird[\s-]?dog|opposite arm and leg/],
+    ['deadbug', /dead[\s-]?bug/],
+    ['bicycle', /bicycle/],
+    ['russiantwist', /russian twist|seated twist/],
+    ['situp', /sit[\s-]?ups?|v[\s-]?ups?/],
+    ['crunch', /crunch|curl[\s-]?ups?|ab curl/],
+    ['flutter', /flutter|scissor/],
+    ['sidelegraise', /side[\s-]?lying (leg|hip)|side leg (raise|lift)|lateral leg raise|hip abduction/],
+    ['clamshell', /clam/],
+    ['legraise', /leg raise|leg lift/],
+    ['firehydrant', /fire hydrant/],
+    ['donkeykick', /donkey|quadruped (hip )?extension|glute kick[\s-]?back/],
+    ['singlelegbridge', /(single|one)[\s-]leg(ged)? (glute |hip )?bridge/],
+    ['bridge', /bridge|hip thrust/],
+    ['superman', /superman|swimmer|back extension|prone (y|t|w)\b|reverse snow angel/],
+    ['cobra', /cobra|sphinx|upward dog|press[\s-]?up stretch|prone press/],
+    ['floorpress', /floor press|chest press|bench press/],
+    ['dips', /\bdips?\b/],
+    ['stepup', /step[\s-]?ups?|box step/],
+    ['row1arm', /(one|single|1)[\s-]arm.*row|bench.*row|supported row|kneeling row/],
+    ['reversefly', /reverse fl(y|ies)|rear delt/],
+    ['row', /\brows?\b/],
+    ['press', /overhead press|shoulder press|military|arnold|\bpress\b/],
+    ['lateralraise', /lateral raise|side raise|lat raise/],
+    ['frontraise', /front raise/],
+    ['hammercurl', /hammer/],
+    ['curl', /curls?\b/],
+    ['tricepext', /tricep|skull ?crusher|french press/],
+    ['shrug', /shrug/],
+    ['kbswing', /swing/],
+    ['sldl', /single[\s-]leg (romanian )?(deadlift|rdl)|airplane|one[\s-]leg(ged)? deadlift/],
+    ['goodmorning', /good ?morning/],
+    ['rdl', /romanian|\brdl\b|stiff[\s-]leg|deadlift|hip hinge|\bhinge/],
+    ['goblet', /goblet/],
+    ['sumosquat', /sumo|pli[eé]/],
+    ['wallsit', /wall sit|wall squat/],
+    ['splitsquat', /split squat|bulgarian/],
+    ['sidelunge', /side lunge|lateral lunge|cossack/],
+    ['reverselunge', /reverse lunge|backward lunge|step[\s-]?back lunge/],
+    ['lunge', /lunge/],
+    ['squat', /squat|sit to stand|chair stand/],
+    ['calfraise', /calf|heel raise|toe raise/],
+    ['jack', /jumping jack|star jump|\bjacks\b/],
+    ['skater', /skater/],
+    ['highknees', /high knee/],
+    ['buttkicks', /butt kick|heel flick/],
+    ['jog', /\bjog|\brun|sprint/],
+    ['march', /march|walk|step in place|steps?\b/],
+    ['armcircles', /arm circle|shoulder circle|arm swing/],
+    ['quadstretch', /quad(ricep)?s? stretch/],
+    ['forwardfold', /seated (forward )?fold|sit and reach|seated hamstring|long sit/],
+    ['toetouch', /toe touch|standing (forward )?fold|hamstring stretch|rag ?doll|forward fold|forward bend/],
+    ['butterfly', /butterfly|bound angle|groin stretch|adductor stretch/],
+    ['chestopener', /chest (opener|stretch)|doorway|pec(toral)? stretch/],
+    ['crossbody', /cross[\s-]body|shoulder stretch|posterior shoulder/],
+    ['neckstretch', /neck/],
+    ['sidebend', /side bend|lateral bend|side stretch/],
+    ['torsotwist', /torso twist|trunk rotation|standing twist|rotation/],
+    ['reachup', /reach|overhead stretch|stretch/],
   ];
   const CONTEXT = [
-    ['catcow', /hands and knees|all fours|quadruped|table ?top/], ['breathe', /lie on your back[^.]*knees bent/], ['kneestochest', /lie on your back|lying on your back|supine/],
-    ['cobra', /lie on your (front|stomach|belly)|face down|prone/], ['plank', /plank position/], ['forwardfold', /sit (on the floor|tall)|seated/], ['stand', /stand/],
+    ['breathe', /hand on (your )?chest|hand on (your )?belly|lie on your back[^.]*knees bent|breathe in.*breathe out/],
+    ['catcow', /hands and knees|all fours|quadruped|table ?top/],
+    ['kneestochest', /lie on your back|lying on your back|supine/],
+    ['cobra', /lie on your (front|stomach|belly)|face down|prone/],
+    ['plank', /plank position|forearms and toes/],
+    ['forwardfold', /sit (on the floor|tall)|seated/],
+    ['stand', /stand/],
   ];
   function pick(name, text) {
     const n = (name || '').toLowerCase();
-    for (const [p, re] of KEYS) if (re.test(n)) return p;
     const s = (text || '').toLowerCase();
-    for (const [p, re] of CONTEXT) if (re.test(s)) return p;
+    // 1. Match exercise name against full movement library
+    for (const [p, re] of KEYS) if (re.test(n)) return p;
+    // 2. Match full instructions/description against movement library
+    if (s) for (const [p, re] of KEYS) if (re.test(s)) return p;
+    // 3. Fall back to body-position context on name + instructions
+    const all = n + ' ' + s;
+    for (const [p, re] of CONTEXT) if (re.test(all)) return p;
     return 'stand';
   }
   const has = id => !!Moves.L[id];
@@ -2756,7 +2822,12 @@ ${body}`;
     if (e.seconds) return (e.sets > 1 ? e.sets + ' × ' : '') + fmtSecRange(e.seconds) + side;
     return (e.sets > 1 ? e.sets + ' sets × ' : '') + fmtRange(e.reps) + ' reps' + side;
   }
-  function patternFor(e) { return Coach.norm(e.pattern) || Coach.pick(e.name, (e.steps || []).join(' ') + ' ' + (e.desc || '')); }
+  function patternFor(e) {
+    const saved = Coach.norm(e.pattern);
+    if (saved && (saved !== 'stand' || e.patternLocked)) return saved;
+    const text = [(e.steps || []).join(' '), e.desc || '', (e.tips || []).join(' '), e.muscles || ''].join(' ');
+    return Coach.pick(e.name, text);
+  }
   function estimate(w) {
     let t = 0;
     const ex = w.exercises.filter(e => e.include !== false);
@@ -2951,6 +3022,7 @@ ${body}`;
         const sets = Math.max(1, Math.min(20, parseInt($('#fSets').value, 10) || 1));
         const t = $('#fType').value, a = Math.max(1, parseInt($('#fMin').value, 10) || 1);
         e.sets = sets; e.include = $('#inc').checked; e.perSide = $('#side').checked; e.pattern = $('#fPat').value;
+        e.patternLocked = true;
         if (t === 'time') { e.seconds = [a, a]; e.reps = null; }
         else { const b = Math.max(a, parseInt($('#fMax').value, 10) || a); e.reps = [a, b]; e.seconds = null; }
         closeSheet(); render(); toast('Saved'); await Store.save(r);

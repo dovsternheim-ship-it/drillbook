@@ -124,7 +124,12 @@
     if (e.seconds) return (e.sets > 1 ? e.sets + ' × ' : '') + fmtSecRange(e.seconds) + side;
     return (e.sets > 1 ? e.sets + ' sets × ' : '') + fmtRange(e.reps) + ' reps' + side;
   }
-  function patternFor(e) { return Coach.norm(e.pattern) || Coach.pick(e.name, (e.steps || []).join(' ') + ' ' + (e.desc || '')); }
+  function patternFor(e) {
+    const saved = Coach.norm(e.pattern);
+    if (saved && (saved !== 'stand' || e.patternLocked)) return saved;
+    const text = [(e.steps || []).join(' '), e.desc || '', (e.tips || []).join(' '), e.muscles || ''].join(' ');
+    return Coach.pick(e.name, text);
+  }
   function estimate(w) {
     let t = 0;
     const ex = w.exercises.filter(e => e.include !== false);
@@ -319,6 +324,7 @@
         const sets = Math.max(1, Math.min(20, parseInt($('#fSets').value, 10) || 1));
         const t = $('#fType').value, a = Math.max(1, parseInt($('#fMin').value, 10) || 1);
         e.sets = sets; e.include = $('#inc').checked; e.perSide = $('#side').checked; e.pattern = $('#fPat').value;
+        e.patternLocked = true;
         if (t === 'time') { e.seconds = [a, a]; e.reps = null; }
         else { const b = Math.max(a, parseInt($('#fMax').value, 10) || a); e.reps = [a, b]; e.seconds = null; }
         closeSheet(); render(); toast('Saved'); await Store.save(r);

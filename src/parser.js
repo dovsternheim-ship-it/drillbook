@@ -152,6 +152,7 @@ var Parser = (function () {
       const w = words(l.text).length;
       if (w > 9 || /[.?!]$/.test(l.text) || l.text.length > 70) continue;
       if (/^rest\b/i.test(stripCode(l.text).name)) continue;
+      if (/^[a-z]/.test(l.text) || /\.\s+[A-Za-z]/.test(l.text)) continue; // sentence fragments are not exercise names
       const sc = stripCode(l.text); const cn = cleanName(sc.name);
       if (!/[a-z]{2}/i.test(cn.name)) continue;
       kind[i] = 'exhead'; kind[i + 1] = 'dose';
@@ -229,6 +230,7 @@ var Parser = (function () {
         if (kind[i]) continue;
         const l = lines[i];
         const t = l.text;
+        if (/^[a-z]/.test(t) || /\.(?!\d)/.test(t)) continue; // sentence fragments (periods in decimals like 1.5 min are fine)
         if (/[.?!]$/.test(t) && words(t).length > 6) continue;
         if (words(t).length > 14) continue;
         if (reRestLine.test(t) && words(t).length <= 8) { kind[i] = 'rest'; continue; }
@@ -245,6 +247,7 @@ var Parser = (function () {
         let cn = cleanName(sc.name.replace(/\s[-–—:|]\s/g, ' ').replace(/\b(of|x|×|for|reps?|sets?)\s*$/i, '').trim());
         cn.name = cn.name.replace(/^(of|x|×|for)\s+/i, '').replace(/\s*[,;:]\s*$/, '').trim();
         if (!/[a-z]{2}/i.test(cn.name)) continue;
+        if ((cn.name.match(/[a-z]/gi) || []).length < 3 || /\.$/.test(cn.name)) continue; // too short, or ends in a lone period
         const nw = words(cn.name).length;
         if (nw > 7 || cn.name.length > 55) continue;
         if (/^(hold|rest|repeat|breathe|then|keep|do|start|perform|complete|take|walk for|aim)\b/i.test(cn.name) && nw > 3) continue;
