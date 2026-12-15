@@ -10,8 +10,10 @@
     cam: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
     doc: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/></svg>',
     up: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg>',
-    prev: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h2v14H7zM20 5v14L10 12z"/></svg>',
-    next: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M15 5h2v14h-2zM4 5v14l10-7z"/></svg>',
+    prev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>',
+    next: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
+    play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg>',
+    info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v5M12 7.5h.01"/></svg>',
     sound: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h4l5 4V6L8 10H4z"/><path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/></svg>',
     mute: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h4l5 4V6L8 10H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>',
     trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
@@ -420,7 +422,7 @@
     if (!msg) { layer.innerHTML = ''; return; }
     if (!$('#busy')) {
       layer.innerHTML = `<div class="busy" id="busy" role="status" aria-live="polite"><div><div id="bfig" style="width:220px;height:170px;margin:0 auto"></div><h2 id="bmsg"></h2><p id="bsub" style="color:var(--court-dim);margin:0"></p><div id="bx" style="margin-top:16px"></div></div></div>`;
-      busyFig = Coach.mount($('#bfig'), 'squat', { flat: true, colors: { body: '#f4f7f5', far: '#5f8a82', floor: '#2a5a53' } });
+      busyFig = Coach.mount($('#bfig'), 'squat', { flat: true, colors: { body: '#ffffff', far: '#9fdcff', floor: '#0b6fd6' } });
     }
     $('#bmsg').textContent = msg; $('#bsub').textContent = sub || '';
   }
@@ -678,9 +680,23 @@
   }
   function spokenReps(e) { const a = e.reps[0], b = e.reps[1]; return (a === b ? a : a + ' to ' + b) + ' reps' + (e.perSide ? ' each side.' : '.'); }
 
+  const RING_C = 2 * Math.PI * 166; // circumference for r=166 in viewBox 0 0 360 360
+
   function visHTML(s, e) {
-    return `<div class="vis" id="vis">${e.imageKey ? `<button class="swap" id="swap">${P.showFig[e.name] ? 'Show animated coach' : 'Show drawing from file'}</button>` : ''}<div id="visIn"></div>${s.type === 'timed' || s.type === 'switch' ? '<div class="bar"><b id="vbar"></b></div>' : ''}${e.breath && s.type === 'timed' ? '<div class="breath" id="breath">Breathe in</div>' : ''}</div>`;
+    return `<div class="ring-wrap">
+      <svg class="ring-svg" viewBox="0 0 360 360" aria-hidden="true">
+        <circle class="ring-track" cx="180" cy="180" r="166"/>
+        <circle class="ring-overall" id="ringAll" cx="180" cy="180" r="166" stroke-dasharray="${RING_C}" stroke-dashoffset="${RING_C}"/>
+        <circle class="ring-prog" id="ringProg" cx="180" cy="180" r="166" stroke-dasharray="${RING_C}" stroke-dashoffset="0"/>
+      </svg>
+      <div class="vis" id="vis">
+        ${e.imageKey ? `<button class="swap" id="swap">${P.showFig[e.name] ? 'Animated coach' : 'File drawing'}</button>` : ''}
+        <div id="visIn"></div>
+        ${e.breath && s.type === 'timed' ? '<div class="breath" id="breath">Breathe in</div>' : ''}
+      </div>
+    </div>`;
   }
+
   async function mountVis(s, e) {
     const box = $('#visIn'); if (!box) return;
     const useImg = e.imageKey && P.showFig[e.name];
@@ -703,89 +719,153 @@
     });
   }
 
+  function togglePause(force) {
+    if (!P || !P.steps.length) return;
+    const next = typeof force === 'boolean' ? force : !P.paused;
+    if (next === P.paused) return;
+    P.paused = next;
+    const nw = performance.now();
+    if (P.paused) P.pauseAt = nw;
+    else if (P.pauseAt) { P.stepStart += nw - P.pauseAt; if (P.countT) P.countT += nw - P.pauseAt; P.pauseAt = null; }
+    const el = $('#player');
+    if (el) el.classList.toggle('is-paused', P.paused);
+  }
+
   function drawStep() {
     const el = $('#player'); if (!el) return;
     const s = P.steps[P.i], e = s.ex;
     const isRest = s.type === 'rest' || s.type === 'ready' || s.type === 'switch';
+    el.classList.remove('is-finish');
     el.classList.toggle('is-rest', s.type === 'rest' || s.type === 'ready');
+    el.classList.toggle('is-paused', !!P.paused);
+
     const exNum = s.pos;
-    const head = `<div class="ptop"><button class="pbtn" id="pclose" aria-label="End workout">${ICON.close}</button>
-      <span class="pcount">${s.type === 'rest' && s.upNext ? 'Up next · ' : ''}${exNum} of ${s.of}${s.rounds > 1 ? ' · Round ' + s.round + '/' + s.rounds : ''}</span>
-      <button class="pbtn" id="psound" aria-label="${prefs.sound ? 'Mute' : 'Unmute'}">${prefs.sound ? ICON.sound : ICON.mute}</button></div>
-      <div class="pbar">${Array.from({ length: P.total }, (_, k) => `<i><b data-seg="${k}"></b></i>`).join('')}</div>`;
-    let mid = '', read = '', ctl = '';
     const setTxt = e.sets > 1 ? `Set ${s.set} of ${e.sets}` : '';
+    let title = e.name, sub = '';
     if (s.type === 'rest' && s.upNext) {
-      mid = `<div class="pname"><h2>${s.partBreak ? 'Part done. Rest' : s.roundBreak ? 'Round done. Rest' : 'Rest'}</h2><div class="sub">${s.partBreak ? 'Next: ' + esc(s.partBreak) : 'Next: ' + esc(e.name)}</div></div>
-        <div class="stage" style="align-content:center;gap:14px"><div class="readout"><div class="big" id="clock">${clock(P.left)}</div></div>
-        <div class="upnext"><span class="thumb" id="unThumb"></span><span><b>${esc(e.name)}</b><div class="small" style="color:var(--chalk)">${esc(doseLabel(e))}</div>${e.steps && e.steps[0] ? `<div class="first">${esc(e.steps[0])}</div>` : ''}</span></div></div>`;
-      ctl = `<div class="pctl"><button class="side" id="pprev" aria-label="Previous">${ICON.prev}</button><button class="main" id="pmain">Skip rest</button><button class="side" id="pnext" aria-label="Next">${ICON.next}</button></div>
-        <div class="extra"><button id="plus">+15 sec</button><button id="phow">How to do it</button></div>`;
+      title = s.partBreak ? 'Rest · ' + s.partBreak : s.roundBreak ? 'Round Done · Rest' : 'Rest';
+      sub = 'Up next: ' + e.name + ' · ' + doseLabel(e);
+    } else if (s.type === 'ready') sub = 'Get ready · ' + doseLabel(e);
+    else if (s.type === 'switch') sub = 'Switch to ' + (s.nextSide || 'other side').toLowerCase();
+    else if (s.type === 'rest') sub = 'Rest before set ' + (s.set + 1) + ' of ' + e.sets;
+    else sub = [setTxt, s.side].filter(Boolean).join(' · ');
+
+    const head = `<div class="ptop">
+      <button class="pbtn" id="pclose" aria-label="End workout">${ICON.close}</button>
+      <button class="pbtn ghost-ic" id="psound" aria-label="${prefs.sound ? 'Mute' : 'Unmute'}">${prefs.sound ? ICON.sound : ICON.mute}</button>
+    </div>
+    <div class="pname">
+      <span class="pcount">${exNum} of ${s.of}${s.rounds > 1 ? ' · Round ' + s.round + '/' + s.rounds : ''}</span>
+      <h2>${esc(title)}</h2>
+      ${sub ? `<div class="sub">${esc(sub)}</div>` : ''}
+    </div>`;
+
+    const mid = `<div class="stage">${visHTML(s, e)}</div>`;
+
+    let readout = '', extraRun = '';
+    if (s.type === 'reps') {
+      const rr = fmtRange(e.reps);
+      readout = `<div class="readout"><div class="big" id="clock">${P.counting ? P.count : rr}<small>${P.counting ? 'of ' + rr : 'reps'}${e.perSide && !P.counting ? ' / side' : ''}</small></div>${dots(s, e)}</div>`;
+      extraRun = `<div class="extra-run">
+        <button id="pcount" class="${P.counting ? 'on' : ''}">${P.counting ? 'Stop' : 'Count reps'}</button>
+        <button id="pdone" class="primary-pill">Done</button>
+      </div>`;
     } else {
-      let sub = '';
-      if (s.type === 'ready') sub = 'Get ready · ' + doseLabel(e);
-      else if (s.type === 'switch') sub = 'Switch to the ' + (s.nextSide || 'other side').toLowerCase();
-      else if (s.type === 'rest') sub = 'Rest before set ' + (s.set + 1) + ' of ' + e.sets;
-      else sub = [setTxt, s.side].filter(Boolean).join(' · ') || doseLabel(e);
-      mid = `<div class="pname"><h2>${esc(e.name)}</h2><div class="sub">${esc(sub)}</div></div><div class="stage">${visHTML(s, e)}</div>`;
-      if (s.type === 'reps') {
-        const rr = fmtRange(e.reps);
-        read = `<div class="readout"><div class="big" id="clock">${P.counting ? P.count : rr}<small>${P.counting ? 'of ' + rr : 'reps'}${e.perSide && !P.counting ? ' each side' : ''}</small></div>${dots(s, e)}</div>`;
-        ctl = `<div class="pctl"><button class="side" id="pprev" aria-label="Previous">${ICON.prev}</button><button class="main" id="pmain">Done</button><button class="side" id="pnext" aria-label="Next">${ICON.next}</button></div>
-          <div class="extra"><button id="pcount" class="${P.counting ? 'on' : ''}">${P.counting ? 'Stop counting' : 'Count reps for me'}</button><button id="phow">How to do it</button></div>`;
-      } else {
-        read = `<div class="readout"><div class="big" id="clock">${clock(P.left)}</div>${s.type === 'timed' ? dots(s, e) : '<div class="dots"></div>'}</div>`;
-        ctl = `<div class="pctl"><button class="side" id="pprev" aria-label="Previous">${ICON.prev}</button><button class="main" id="pmain">${P.paused ? 'Resume' : (isRest ? 'Start now' : 'Pause')}</button><button class="side" id="pnext" aria-label="Next">${ICON.next}</button></div>
-          <div class="extra">${isRest ? '<button id="plus">+15 sec</button>' : ''}<button id="phow">How to do it</button></div>`;
-      }
+      readout = `<div class="readout"><div class="big" id="clock">${clock(P.left)}</div>${s.type === 'timed' ? dots(s, e) : '<div class="dots"></div>'}</div>`;
+      if (isRest) extraRun = `<div class="extra-run"><button id="plus">+15 sec</button><button id="pskip" class="primary-pill">Skip</button></div>`;
     }
-    el.innerHTML = head + mid + read + ctl + (P.how ? howHTML(e) : '');
-    // events
+
+    const foot = `<div class="pfoot">
+      ${readout}
+      ${extraRun}
+      <div class="pctl-pause">
+        <button id="pprev" aria-label="Previous exercise">${ICON.prev}</button>
+        <button id="pplay" class="play-btn" aria-label="Resume">${ICON.play}</button>
+        <button id="pnext" class="next-btn" aria-label="Next exercise">${ICON.next}</button>
+      </div>
+    </div>`;
+
+    const nowBar = `<div class="pnow" id="pnow">
+      <span class="thumb" id="nowThumb"></span>
+      <span style="min-width:0">
+        <div class="now-lbl">${s.type === 'rest' && s.upNext ? 'Up next' : 'Now'}</div>
+        <div class="now-nm">${esc(e.name)}</div>
+      </span>
+      <button class="info-btn" id="phow" aria-label="How to do ${esc(e.name)}">${ICON.info}</button>
+    </div>`;
+
+    el.innerHTML = head + mid + foot + nowBar + (P.how ? howHTML(e) : '');
+
+    el.onclick = ev => {
+      if (ev.target.closest('button, .pnow, .howsheet')) return;
+      togglePause();
+    };
+
     $('#pclose').onclick = () => confirmExit();
-    $('#psound').onclick = () => { prefs.sound = !prefs.sound; prefs.voice = prefs.sound; savePrefs(); if (!prefs.sound) try { speechSynthesis.cancel(); } catch (e) {} drawStep(); };
+    $('#psound').onclick = () => {
+      prefs.sound = !prefs.sound; prefs.voice = prefs.sound; savePrefs();
+      if (!prefs.sound) try { speechSynthesis.cancel(); } catch (err) {}
+      $('#psound').innerHTML = prefs.sound ? ICON.sound : ICON.mute;
+      $('#psound').setAttribute('aria-label', prefs.sound ? 'Mute' : 'Unmute');
+    };
     $('#pprev').onclick = () => jump(-1);
     $('#pnext').onclick = () => jump(1);
-    $('#pmain').onclick = () => {
-      if (s.type === 'reps' || isRest) { completeStep(); return; }
-      P.paused = !P.paused; const nw = performance.now();
-      if (P.paused) P.pauseAt = nw; else if (P.pauseAt) { P.stepStart += nw - P.pauseAt; if (P.countT) P.countT += nw - P.pauseAt; P.pauseAt = null; }
-      drawStep();
-    };
-    const plus = $('#plus'); if (plus) plus.onclick = () => { P.left += 15; P.dur += 15; updateClock(); };
+    $('#pplay').onclick = () => togglePause(false);
+
+    const pdone = $('#pdone'); if (pdone) pdone.onclick = () => completeStep();
+    const pskip = $('#pskip'); if (pskip) pskip.onclick = () => completeStep();
+    const plus = $('#plus'); if (plus) plus.onclick = () => { P.left += 15; P.dur += 15; updateClock(); updateBar(); };
     const how = $('#phow'); if (how) how.onclick = () => { P.how = true; drawStep(); };
     const hc = $('#hclose'); if (hc) hc.onclick = () => { P.how = false; drawStep(); };
     const cnt = $('#pcount'); if (cnt) cnt.onclick = () => { P.counting = !P.counting; P.count = 0; P.countT = performance.now(); drawStep(); };
     const sw = $('#swap'); if (sw) sw.onclick = () => { P.showFig[e.name] = !P.showFig[e.name]; drawStep(); };
+
     if ($('#visIn')) mountVis(s, e);
-    if ($('#unThumb')) {
-      const t = $('#unThumb');
-      Coach.thumb(patternFor(e), 200).then(d => {
-        if (d) t.innerHTML = `<img alt="" src="${d}">`; else { t.innerHTML = '<canvas></canvas>'; Coach.still2d(t.firstChild, patternFor(e)); }
+    const nt = $('#nowThumb');
+    if (nt) {
+      Coach.thumb(patternFor(e), 120).then(d => {
+        if (!nt.isConnected) return;
+        if (d) nt.innerHTML = `<img alt="" src="${d}">`;
+        else { nt.innerHTML = '<canvas></canvas>'; Coach.still2d(nt.firstChild, patternFor(e)); }
       });
     }
     updateBar();
   }
+
   function dots(s, e) {
     if (e.sets <= 1) return '<div class="dots"></div>';
     return `<div class="dots" aria-label="Set ${s.set} of ${e.sets}">${Array.from({ length: e.sets }, (_, k) => `<i class="${k < s.set ? 'on' : ''}"></i>`).join('')}</div>`;
   }
+
   function howHTML(e) {
-    return `<div class="howsheet" role="dialog" aria-label="How to do ${esc(e.name)}"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h3 style="font-size:20px">${esc(e.name)}</h3><button class="pbtn" id="hclose" aria-label="Close">${ICON.close}</button></div>
-      <div style="color:var(--chalk);font-weight:600">${esc(doseLabel(e))}${e.muscles ? ' · ' + esc(e.muscles) : ''}</div>
+    return `<div class="howsheet" role="dialog" aria-label="How to do ${esc(e.name)}">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+        <h3 style="font-size:20px;color:#1a2430">${esc(e.name)}</h3>
+        <button class="pbtn" id="hclose" aria-label="Close">${ICON.close}</button>
+      </div>
+      <div style="color:#0571ff;font-weight:600">${esc(doseLabel(e))}${e.muscles ? ' · ' + esc(e.muscles) : ''}</div>
       ${e.desc ? `<p style="margin:0">${esc(e.desc)}</p>` : ''}
-      ${e.steps && e.steps.length ? `<ol>${e.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : '<p style="margin:0;color:var(--court-dim)">Your file has no written steps for this one. Follow the figure.</p>'}
-      ${(e.tips || []).map(t => `<div class="tip">${esc(t)}</div>`).join('')}</div>`;
+      ${e.steps && e.steps.length ? `<ol>${e.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : '<p style="margin:0;color:#667888">Your file has no written steps for this one. Follow the figure.</p>'}
+      ${(e.tips || []).map(t => `<div class="tip">${esc(t)}</div>`).join('')}
+    </div>`;
   }
+
   function confirmExit() {
     const el = $('#player');
-    const d = document.createElement('div'); d.className = 'howsheet';
-    d.innerHTML = `<h3 style="font-size:22px">End this workout?</h3><p style="margin:0;color:var(--court-dim)">You are on exercise ${P.steps[P.i].pos} of ${P.steps[P.i].of}.</p>
-      <div style="display:flex;gap:10px"><button class="btn ghost" id="cKeep" style="flex:1;color:var(--court-ink);border-color:rgba(255,255,255,.25)">Keep going</button><button class="btn" id="cEnd" style="flex:1;background:var(--chalk);color:#1c1a10">End workout</button></div>`;
+    if (!el || el.querySelector('.exit-sheet')) return;
+    const d = document.createElement('div'); d.className = 'howsheet exit-sheet';
+    d.innerHTML = `<h3 style="font-size:22px;color:#1a2430">End this workout?</h3>
+      <p style="margin:0;color:#667888">You are on exercise ${P.steps[P.i].pos} of ${P.steps[P.i].of}.</p>
+      <div style="display:flex;gap:10px">
+        <button class="btn ghost" id="cKeep" style="flex:1;color:#1a2430;border-color:#d5dfe8">Keep going</button>
+        <button class="btn" id="cEnd" style="flex:1;background:#0571ff;color:#ffffff">End workout</button>
+      </div>`;
     el.appendChild(d);
-    const was = P.paused; P.paused = true;
-    $('#cKeep').onclick = () => { d.remove(); P.paused = was; };
+    const was = P.paused; togglePause(true);
+    $('#cKeep').onclick = () => { d.remove(); togglePause(was); };
     $('#cEnd').onclick = exitPlayer;
   }
+
   function completeStep() {
     const s = P.steps[P.i];
     if (s.type === 'timed' || s.type === 'reps') P.done++;
@@ -793,8 +873,8 @@
     P.paused = false;
     enter(P.i + 1);
   }
+
   function jump(dir) {
-    // jump to the start of the previous/next exercise
     const cur = P.steps[P.i];
     let i = P.i;
     if (dir > 0) { while (i < P.steps.length && P.steps[i].num === cur.num) i++; while (i < P.steps.length && P.steps[i].type === 'rest' && P.steps[i].upNext) i++; }
@@ -809,6 +889,7 @@
     if (i >= P.steps.length) return finish();
     enter(i);
   }
+
   function updateClock() {
     const c = $('#clock'); if (!c) return;
     const s = P.steps[P.i];
@@ -818,24 +899,23 @@
     }
     const txt = clock(P.left); if (c.textContent !== txt) c.textContent = txt;
   }
+
   function updateBar() {
     if (!P) return;
     const s = P.steps[P.i];
-    document.querySelectorAll('[data-seg]').forEach(b => {
-      const k = +b.getAttribute('data-seg');
-      const curEx = s.num - 1 - (s.type === 'rest' && s.upNext ? 1 : 0);
-      let f = k < curEx ? 1 : 0;
-      if (k === curEx && !(s.type === 'rest' && s.upNext)) {
-        const sameEx = P.steps.filter(x => x.num === s.num && !(x.type === 'rest' && x.upNext));
-        const pos = sameEx.indexOf(s);
-        const part = s.dur ? 1 - P.left / Math.max(1, P.dur) : 0;
-        f = (pos + part) / sameEx.length;
-      }
-      if (k === curEx && s.type === 'rest' && s.upNext) f = 1;
-      b.style.transform = 'scaleX(' + Math.max(0, Math.min(1, f)) + ')';
-    });
-    const vb = $('#vbar'); if (vb && P.dur) vb.style.transform = 'scaleX(' + (1 - P.left / P.dur) + ')';
+    const prog = $('#ringProg'), all = $('#ringAll');
+    if (all) {
+      const overall = Math.max(0, Math.min(1, (s.num - 1) / Math.max(1, P.total)));
+      all.style.strokeDashoffset = String(RING_C * (1 - overall));
+    }
+    if (prog) {
+      let frac = 1;
+      if (s.dur) frac = Math.max(0, Math.min(1, P.left / Math.max(0.01, P.dur)));
+      else if (s.type === 'reps' && P.counting) frac = Math.max(0, Math.min(1, 1 - P.count / Math.max(1, s.ex.reps[1])));
+      prog.style.strokeDashoffset = String(RING_C * (1 - frac));
+    }
   }
+
   function tick(now) {
     if (!P) return;
     const dt = Math.min(0.25, (now - P.last) / 1000); P.last = now;
@@ -851,27 +931,37 @@
     }
     if (s && s.type === 'reps' && P.counting && !P.paused) {
       const n = Math.floor((now - P.countT) / 1000 / Coach.cycle(patternFor(s.ex)));
-      if (n !== P.count) { P.count = n; if (n > 0) { if (prefs.voice) say(String(n)); else beep(740, 0.08, 0.1); } updateClock(); if (n >= s.ex.reps[1]) { P.counting = false; drawStep(); } }
+      if (n !== P.count) { P.count = n; if (n > 0) { if (prefs.voice) say(String(n)); else beep(740, 0.08, 0.1); } updateClock(); updateBar(); if (n >= s.ex.reps[1]) { P.counting = false; drawStep(); } }
     }
     requestAnimationFrame(tick);
   }
+
   function finish() {
     const el = $('#player'); if (!el) return;
     const mins = Math.max(1, Math.round((Date.now() - P.started) / 60000));
     const ex = P.total;
-    el.classList.remove('is-rest');
-    el.innerHTML = `<div class="ptop"><span></span><span class="pcount">${esc(P.w.name)}</span><button class="pbtn" id="pclose" aria-label="Close">${ICON.close}</button></div>
-      <div class="pfin"><div id="finfig" style="width:220px;height:170px"></div><h2>Workout done</h2>
-      <div class="stats"><div><b>${mins}</b><span>minutes</span></div><div><b>${ex}</b><span>exercises</span></div><div><b>${P.done}</b><span>sets & holds</span></div></div>
-      <button class="btn" id="fin" style="background:var(--chalk);color:#1c1a10;min-width:200px">Back to the plan</button></div>`;
-    Coach.mount($('#finfig'), 'jack', { flat: true, colors: { body: '#f4f7f5', far: '#5f8a82', floor: '#2a5a53' } });
+    el.classList.remove('is-rest', 'is-paused');
+    el.classList.add('is-finish');
+    el.innerHTML = `<div class="ptop">
+        <button class="pbtn" id="pclose" aria-label="Close">${ICON.close}</button>
+        <span class="pcount" style="margin:0">${esc(P.w.name)}</span>
+        <span style="width:38px"></span>
+      </div>
+      <div class="pfin">
+        <div id="finfig" style="width:220px;height:170px"></div>
+        <h2>Workout done</h2>
+        <div class="stats"><div><b>${mins}</b><span>minutes</span></div><div><b>${ex}</b><span>exercises</span></div><div><b>${P.done}</b><span>sets &amp; holds</span></div></div>
+        <button class="btn" id="fin" style="background:#ffffff;color:#0571ff;min-width:210px;border-radius:999px">Back to the plan</button>
+      </div>`;
+    Coach.mount($('#finfig'), 'jack', { flat: true, colors: { body: '#ffffff', far: 'rgba(255,255,255,0.55)', floor: 'rgba(255,255,255,0.2)' } });
     say('Workout complete. Nice work.'); beep(880, 0.2); setTimeout(() => beep(1175, 0.35), 220);
     $('#pclose').onclick = exitPlayer; $('#fin').onclick = exitPlayer;
     P.steps = []; P.i = 0;
   }
+
   document.addEventListener('keydown', e => {
     if (!P || !P.steps.length) return;
-    if (e.key === ' ') { e.preventDefault(); const b = $('#pmain'); b && b.click(); }
+    if (e.key === ' ') { e.preventDefault(); togglePause(); }
     if (e.key === 'ArrowRight') jump(1);
     if (e.key === 'ArrowLeft') jump(-1);
     if (e.key === 'Escape') confirmExit();

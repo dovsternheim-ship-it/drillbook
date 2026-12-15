@@ -3,7 +3,7 @@ var Coach3D = (function () {
   const SRC = window.DRILLBOOK_VENDOR ? window.DRILLBOOK_VENDOR + 'three.min.js' : 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
   let T = null, renderer = null, scene = null, cam = null, mesh = null, bones3 = [], props = {}, ready = false, failed = false, loading = null, asset = null;
   let key = null, ground = null;
-  const COL = { skin: 0xc08a68, shirt: 0x138a7c, shorts: 0x2a2f37, shoe: 0xf3f3f0, sole: 0x34383e, hair: 0x2b1e16, brow: 0x4a3426, sock: 0xe9e9e6 };
+  const COL = { skin: 0xd9a27c, shirt: 0x33a8ff, shorts: 0xf06543, shoe: 0xf3f3f0, sole: 0xd95338, hair: 0x9b5a2e, brow: 0x6e3f1f, sock: 0xf3f3f0 };
 
   async function decode() {
     const bin = atob(window.HUMAN_DATA);
