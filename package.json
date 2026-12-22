@@ -6,7 +6,8 @@
   "scripts": {
     "build": "node tools/build.mjs",
     "bake": "node tools/bake.mjs",
-    "test": "node --test test/"
+    "test": "node --test \"test/*.test.mjs\"",
+    "e2e": "node --test test/app.e2e.mjs"
   },
   "devDependencies": {
     "@tesseract.js-data/eng": "^1.0.0",
