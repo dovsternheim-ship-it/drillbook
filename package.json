@@ -1,0 +1,20 @@
+{
+  "name": "drillbook",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "bake": "node tools/bake.mjs",
+    "test": "node --test \"test/*.test.mjs\"",
+    "e2e": "node --test test/app.e2e.mjs"
+  },
+  "devDependencies": {
+    "@tesseract.js-data/eng": "^1.0.0",
+    "esbuild": "^0.28.2",
+    "mammoth": "^1.13.1",
+    "pdfjs-dist": "^3.11.174",
+    "tesseract.js": "^7.0.0",
+    "three": "^0.188.0"
+  }
+}

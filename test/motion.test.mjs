@@ -1,0 +1,9 @@
+// The baked movements: complete, smooth, and true to the engine's own output.
+import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'fs'; import zlib from 'zlib';
+import { Clips, sample, mirror, BALL } from '../src/motion/clips.js'; import { LIB } from '../src/lib/index.js'; import { Rig, decodeModel, gunzip } from '../src/motion/rig.js';
+const C = new Clips(zlib.gunzipSync(fs.readFileSync(new URL('../assets/clips.bin', import.meta.url)))), b = fs.readFileSync(new URL('../assets/coach.bin', import.meta.url)), rig = new Rig(decodeModel(await gunzip(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)))), fk = S => rig.fk({ root: S.root, j: S.j, grip: S.grip, W: [], X: [] }), low = S => Math.min(...rig.samples.map(s => rig.skinPt(S, s)[1]));
+test('one clip for every exercise', () => { for (const e of LIB) { const c = C.get(e.id); assert.ok(c && c.S.length > 1 && c.cycle > 0.2, e.id); assert.equal(c.hold != null, !!e.hold, e.id); } });
+test('repeats join without a jump', () => { for (const e of LIB) { if (e.hold) continue; const c = C.get(e.id), a = c.S[0], z = c.S[c.S.length - 1]; for (const k of BALL) { const d = Math.abs(a.j[k].reduce((s, x, i) => s + x * z.j[k][i], 0)); assert.ok(d > 0.999, e.id + ' ' + k + ' ' + d); } } });
+test('nobody sinks through the floor or floats, on either side', () => {
+  const FLY = /jump|jog|run|jack|burpee|skater|highknees|buttkicks|hang|pull|chin|dip|fastfeet|shuffle|cycling|rowing|climb|leg(press)|invertedrow|sprint|tuck/, bad = []; for (const e of LIB) { const c = C.get(e.id); for (let i = 0; i < 6; i++) { let S = sample(c, c.cycle * (i + 0.5) / 6); if (i % 2) S = mirror(S); const y = low(fk(S)); if (y < -0.05) bad.push(e.id + ' ' + y.toFixed(3)); if (y > 0.06 && !FLY.test(e.id) && !(e.mo.props || []).some(p => /bench|chair|bar|box|bike|rower/.test(p.k))) bad.push(e.id + ' floats ' + y.toFixed(3)); } } assert.deepEqual(bad, []);
+});

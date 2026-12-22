@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b2f2b">
+<meta name="description" content="Upload any workout plan and follow a moving coach through every exercise.">
+<title>Drillbook</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Inter:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
+<style>body{margin:0}img{max-width:100%}
+/*CSS*/</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="layer"></div>
+<noscript>Drillbook needs JavaScript to run.</noscript>
+<script>window.DRILLBOOK_VENDOR = 'vendor/'; window.DRILLBOOK_ASSETS = 'assets/'; window.DRILLBOOK_VER = '/*VER*/';</script>
+<script src="/*APP*/" defer></script>
+<script>if ('serviceWorker' in navigator && !window.claude) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>
+</body>
+</html>
