@@ -20,6 +20,6 @@
 <noscript>Drillbook needs JavaScript to run.</noscript>
 <script>window.DRILLBOOK_VENDOR = 'vendor/'; window.DRILLBOOK_ASSETS = 'assets/'; window.DRILLBOOK_VER = '/*VER*/';</script>
 <script src="/*APP*/" defer></script>
-<script>if ('serviceWorker' in navigator && !window.claude) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>
+<script>if ('serviceWorker' in navigator && !window.claude) addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {}));</script>
 </body>
 </html>

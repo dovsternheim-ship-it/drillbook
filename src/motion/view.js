@@ -11,7 +11,7 @@ function finish(m, o = {}) { // baked creases, soft skin / fabric response
     s.vertexShader = AOHEAD + (o.hem ? 'attribute float cut;\nvarying float vCut;\n' : '') + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvAO = aoA;' + (o.hem ? ' vCut = cut;' : ''));
     s.fragmentShader = 'varying float vAO;\n' + (o.hem ? 'varying float vCut;\n' : '') + s.fragmentShader
       .replace('#include <clipping_planes_fragment>', (o.hem ? `if (vCut > ${o.hem.toFixed(3)}) discard;\n` : '') + '#include <clipping_planes_fragment>')
-      .replace('#include <color_fragment>', '#include <color_fragment>\n' + (o.hem ? `diffuseColor.rgb *= 1.0 - 0.16 * smoothstep(${(o.hem - 0.075).toFixed(3)}, ${(o.hem - 0.066).toFixed(3)}, vCut) * (1.0 - smoothstep(${(o.hem - 0.066).toFixed(3)}, ${(o.hem - 0.057).toFixed(3)}, vCut));\nif (!gl_FrontFacing) diffuseColor.rgb *= 0.35;\n` : '') + (o.color || ''))
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + (o.hem ? `diffuseColor.rgb *= 1.0 - 0.16 * smoothstep(${(o.hem - 0.075).toFixed(3)}, ${(o.hem - 0.066).toFixed(3)}, vCut) * (1.0 - smoothstep(${(o.hem - 0.066).toFixed(3)}, ${(o.hem - 0.057).toFixed(3)}, vCut));\nif (!gl_FrontFacing) diffuseColor.rgb *= 0.6;\n` : '') + (o.color || ''))
       .replace('#include <aomap_fragment>', `float ao = vAO; reflectedLight.indirectDiffuse *= mix(1.0, ao, 0.85); reflectedLight.indirectSpecular *= ao * ao; reflectedLight.directDiffuse *= mix(1.0, ao, 0.45);
   float fr = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
   ${o.skin ? 'reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.42, 0.13, 0.07) * (0.25 + 0.55 * fr * fr) * ao;' : ''}
@@ -47,7 +47,9 @@ export class CoachView {
     this.meshes = {}; this.morphs = [];
     for (const part of md.parts) {
       const p = part.name === 'shorts' ? refineCloth(part) : part;
-      const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p.P, 3)); const nn = new Int8Array(p.n * 3); for (let i = 0; i < p.n; i++) for (let k = 0; k < 3; k++) nn[i * 3 + k] = p.nor[i * 4 + k];
+      // clothes stand a few millimetres off the skin, so that a bent leg does not show through them
+      const off = p.name === 'shorts' ? i => 0.0015 + 0.0065 * Math.min(1, Math.max(0, (p.cut[i] / 10000 - p.hem + 0.45) / 0.3)) : p.name === 'shoes' ? () => 0.0015 : null, P = off ? p.P.slice() : p.P; if (off) for (let i = 0; i < p.n; i++) for (let k = 0; k < 3; k++) P[i * 3 + k] += p.nor[i * 4 + k] / 127 * off(i);
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); const nn = new Int8Array(p.n * 3); for (let i = 0; i < p.n; i++) for (let k = 0; k < 3; k++) nn[i * 3 + k] = p.nor[i * 4 + k];
       const nf = new Float32Array(p.n * 3); for (let i = 0; i < nf.length; i++) nf[i] = nn[i] / 127; g.setAttribute('normal', new T.BufferAttribute(nf, 3)); g.setAttribute('uv', new T.BufferAttribute(p.uv, 2, true)); g.setIndex(new T.BufferAttribute(p.idx, 1));
       g.setAttribute('skinIndex', new T.BufferAttribute(p.si, 4)); g.setAttribute('skinWeight', new T.BufferAttribute(p.sw, 4, true)); g.setAttribute('aoA', new T.BufferAttribute(p.ao, 1, true));
       if (p.cut) { const c = new Float32Array(p.n); for (let i = 0; i < p.n; i++) c[i] = p.cut[i] / 10000; g.setAttribute('cut', new T.BufferAttribute(c, 1)); }
@@ -69,12 +71,12 @@ export class CoachView {
   }
   setQuality(q) { if (q === this.quality) return; this.quality = q; const on = q > 0; if (this.renderer.shadowMap.enabled !== on) { this.renderer.shadowMap.enabled = on; this.key.castShadow = on; this.scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); } }
 }
-// camera distance that keeps everything in frame
-export function fit(points, view, aspect) {
+// camera distance that keeps everything in frame; round: the picture is seen through a circle
+export function fit(points, view, aspect, round) {
   const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (const p of points) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); }
   const y = view.yaw * D2R, p = view.pitch * D2R, F = [Math.cos(p) * Math.sin(y), Math.sin(p), Math.cos(p) * Math.cos(y)], R = [Math.cos(y), 0, -Math.sin(y)], U = [-Math.sin(p) * Math.sin(y), Math.cos(p), -Math.sin(p) * Math.cos(y)], tn = Math.tan((view.fov || 26) * D2R / 2), d3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   let c = mix(lo, hi, 0.5), dist = 3;
-  const span = () => { const o = { r: [1e9, -1e9], u: [1e9, -1e9], need: 0 }; for (const q of points) { const e = [q[0] - c[0], q[1] - c[1], q[2] - c[2]], r = d3(e, R), u = d3(e, U), f = d3(e, F), z = Math.max(0.3, dist - f); o.r[0] = Math.min(o.r[0], r / z); o.r[1] = Math.max(o.r[1], r / z); o.u[0] = Math.min(o.u[0], u / z); o.u[1] = Math.max(o.u[1], u / z); o.need = Math.max(o.need, f + Math.abs(u) / tn, f + Math.abs(r) / (tn * aspect)); } return o; };
+  const span = () => { const o = { r: [1e9, -1e9], u: [1e9, -1e9], need: 0 }; for (const q of points) { const e = [q[0] - c[0], q[1] - c[1], q[2] - c[2]], r = d3(e, R), u = d3(e, U), f = d3(e, F), z = Math.max(0.3, dist - f); o.r[0] = Math.min(o.r[0], r / z); o.r[1] = Math.max(o.r[1], r / z); o.u[0] = Math.min(o.u[0], u / z); o.u[1] = Math.max(o.u[1], u / z); o.need = Math.max(o.need, round ? f + Math.hypot(r, u) / tn : Math.max(f + Math.abs(u) / tn, f + Math.abs(r) / (tn * aspect))); } return o; };
   for (let it = 0; it < 12; it++) { dist = span().need; const o = span(), mr = (o.r[0] + o.r[1]) / 2 * dist, mu = (o.u[0] + o.u[1]) / 2 * dist; c = c.map((x, k) => x + R[k] * mr + U[k] * mu); } dist = span().need;
-  return { ...view, target: c, dist: dist * 1.1 };
+  return { ...view, target: c, dist: dist * (round ? 1.17 : 1.1) };
 }

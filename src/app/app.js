@@ -722,11 +722,11 @@ function visHTML(s, e) {
       <circle class="ring-prog" id="ringProg" cx="180" cy="180" r="166" stroke-dasharray="${RING_C}" stroke-dashoffset="0"/>
     </svg>
     <div class="vis" id="vis">
-      ${e.imageKey ? `<button class="swap" id="swap">${P.showFig[e.name] ? 'Coach' : 'File drawing'}</button>` : ''}
       <div id="visIn"></div>
-      <div class="breath" id="posHint" ${s.type === 'switch' ? '' : 'hidden'}>Starting position</div>
-      ${e.breath && s.type === 'timed' ? '<div class="breath" id="breath">Breathe in</div>' : ''}
     </div>
+    ${e.imageKey ? `<button class="swap" id="swap">${P.showFig[e.name] ? 'Coach' : 'File drawing'}</button>` : ''}
+    <div class="breath" id="posHint" ${s.type === 'switch' ? '' : 'hidden'}>Starting position</div>
+    ${e.breath && s.type === 'timed' ? '<div class="breath" id="breath">Breathe in</div>' : ''}
   </div>`;
 }
 
@@ -739,7 +739,7 @@ async function mountVis(s, e) {
   }
   box.innerHTML = '';
   const side = (s.side || (s.type === 'switch' && s.nextSide) || (e.perSide ? 'Right side' : '')), mv = moveOf(e), work = s.type === 'timed' || s.type === 'reps', def = Coach.def(mv);
-  P.coach = Coach.mount(box, mv, {
+  P.coach = Coach.mount(box, mv, { round: true,
     side: side === 'Right side' ? 'R' : side === 'Left side' ? 'L' : null, label: 'Coach showing ' + e.name, steady: work, breathe: e.breath && def.mo.breathe ? e.breath : null, still: s.type === 'switch',
     time: now => {
       if (!P) return 0; const at = P.paused && P.pauseAt ? P.pauseAt : now;
@@ -1024,4 +1024,10 @@ render();
 Coach.load().catch(() => {}); // fetch the coach early so the first picture is quick
 (window.requestIdleCallback || (f => setTimeout(f, 600)))(() => Coach.open3d().catch(() => {}));
 Store.init().then(() => { if (!P && !layer.innerHTML) render(); });
+// a new version is looked for each time the app comes back on screen, and opens by itself when nothing is in progress
+if ('serviceWorker' in navigator && !window.claude) {
+  const sw = navigator.serviceWorker, had = !!sw.controller; let fresh = false; const swap = () => { if (fresh && !P && view.name === 'home' && !$('#layer').childElementCount) location.reload(); };
+  sw.addEventListener('controllerchange', () => { if (had) { fresh = true; swap(); } });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return; if (fresh) swap(); else sw.getRegistration().then(r => r && r.update()).catch(() => {}); });
+}
 window.__drillbook = { Store, importFile, importFiles, startPlayer, go, Coach, get P() { return P; } };
