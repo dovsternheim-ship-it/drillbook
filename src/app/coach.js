@@ -12,6 +12,8 @@ const BASE = (typeof window !== 'undefined' && window.DRILLBOOK_ASSETS) || 'asse
 const OLD = { breathe: 'bellybreathing', childpose: 'childspose', climber: 'mountainclimbers', flutter: 'flutterkicks', jack: 'jumpingjacks', jog: 'jogging', march: 'marching', neckstretch: 'necktilt', press: 'ohpress', reachup: 'overheadreach', row: 'dbrow', row1arm: 'onearmrow', sideplankknee: 'kneesideplank', singlelegbridge: 'slbridge', skater: 'skaters', sldl: 'sldeadlift', stand: 'mountain', supinetwist: 'lumbarrotation', toetouch: 'forwardfold', torsotwist: 'torsotwists', tricepext: 'ohtriceps', dips: 'benchdip', sidebend: 'sidestretch', neck: 'necktilt', kneeschest: 'kneestochest', hinge: 'rdl', raise: 'lateralraise', knees: 'highknees', walk: 'walking', calf: 'calfraise', fold: 'seatedforwardfold', reach: 'overheadreach', forwardfold: 'seatedforwardfold' };
 const reduced = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+// Claude's page server does not pass on raw binary files, so there the two .bin files are base64 text (DRILLBOOK_TEXT).
+const grabBin = async n => window.DRILLBOOK_TEXT ? Uint8Array.from(atob((await grab(n + '.txt', 'text')).trim()), c => c.charCodeAt(0)).buffer : grab(n + '.bin', 'arrayBuffer');
 async function grab(name, how) { // a slow or dropped connection gets two more tries
   let err; for (let i = 0; i < 3; i++) { try { const r = await fetch(BASE + name + VER); if (!r.ok) throw new Error(name + ' ' + r.status); return await r[how](); } catch (e) { err = e; await new Promise(r => setTimeout(r, 400 * (i + 1) ** 2)); } } throw err;
 }
@@ -22,7 +24,7 @@ export const Coach = {
   // the numbers first (light), then the 3D view
   load() {
     if (this.ready) return this.ready;
-    this.ready = (async () => { const [m, c] = await Promise.all([grab('coach.bin', 'arrayBuffer'), grab('clips.bin', 'arrayBuffer')]); this.rig = new Rig(decodeModel(await gunzip(m))); this.clips = new Clips(await gunzip(c)); })();
+    this.ready = (async () => { const [m, c] = await Promise.all([grabBin('coach'), grabBin('clips')]); this.rig = new Rig(decodeModel(await gunzip(m))); this.clips = new Clips(await gunzip(c)); })();
     this.ready.catch(() => { this.ready = null; }); return this.ready;
   },
   async open3d() {
