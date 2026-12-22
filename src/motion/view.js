@@ -1,5 +1,6 @@
 // Draws the coach: photo-textured skinned body, cloth, soft studio light, equipment.
 import * as T from 'three';
+import { refineCloth } from './refine.js';
 import { Props } from './props.js';
 import { slerp, mix, qlog, mirQ, mirV, qm, qa, qv, qn, D2R, clamp } from './math.js';
 
@@ -41,10 +42,11 @@ export class CoachView {
     const heads = [...md.bones.map(b => b.h), ...md.render.map(r => md.bones[r.of].h)]; this.skeleton = new T.Skeleton(bones, heads.map(h => new T.Matrix4().makeTranslation(-h[0], -h[1], -h[2]))); this.bones = bones;
     const t = (k, srgb = true) => { const x = tex[k]; if (!x) return null; const m = new T.Texture(x); m.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; m.anisotropy = 4; m.needsUpdate = true; return m; };
     const S = (o, f) => finish(new T.MeshStandardMaterial(o), f), cn = t('cloth_n', false), hem = md.parts.find(p => p.hem).hem;
-    const mat = { skin: S({ map: t('skin'), roughness: 0.56 }, { skin: 1 }), shirt: S({ color: COL.shirt, roughness: 0.86, normalMap: cn, normalScale: new T.Vector2(1.9, 1.9), side: T.DoubleSide }, { cloth: 1, color: 'if (!gl_FrontFacing) diffuseColor.rgb *= 0.45;' }), shorts: S({ color: COL.shorts, roughness: 0.8, normalMap: cn, normalScale: new T.Vector2(1.3, 1.3), side: T.DoubleSide }, { cloth: 1, hem }),
+    const mat = { skin: S({ map: t('skin'), roughness: 0.56 }, { skin: 1 }), shirt: S({ color: COL.shirt, roughness: 0.86, normalMap: cn, normalScale: new T.Vector2(1.9, 1.9), side: T.DoubleSide }, { cloth: 1, color: 'if (!gl_FrontFacing) diffuseColor.rgb *= 0.86;' }), shorts: S({ color: COL.shorts, roughness: 0.8, normalMap: cn, normalScale: new T.Vector2(1.3, 1.3), side: T.DoubleSide }, { cloth: 1, hem }),
       shoes: S({ map: t('shoes'), roughness: 0.6 }), hair: S({ map: t('hair'), color: 0xb79a84, roughness: 0.62, alphaTest: 0.32, alphaToCoverage: true, side: T.DoubleSide }), brows: S({ map: t('brows'), color: 0x8a6a50, roughness: 0.8, alphaTest: 0.3, side: T.DoubleSide }), lashes: S({ map: t('lashes'), roughness: 0.8, alphaTest: 0.35, side: T.DoubleSide }), eyes: S({ map: t('eyes'), roughness: 0.12 }) };
     this.meshes = {}; this.morphs = [];
-    for (const p of md.parts) {
+    for (const part of md.parts) {
+      const p = part.name === 'shorts' ? refineCloth(part) : part;
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p.P, 3)); const nn = new Int8Array(p.n * 3); for (let i = 0; i < p.n; i++) for (let k = 0; k < 3; k++) nn[i * 3 + k] = p.nor[i * 4 + k];
       const nf = new Float32Array(p.n * 3); for (let i = 0; i < nf.length; i++) nf[i] = nn[i] / 127; g.setAttribute('normal', new T.BufferAttribute(nf, 3)); g.setAttribute('uv', new T.BufferAttribute(p.uv, 2, true)); g.setIndex(new T.BufferAttribute(p.idx, 1));
       g.setAttribute('skinIndex', new T.BufferAttribute(p.si, 4)); g.setAttribute('skinWeight', new T.BufferAttribute(p.sw, 4, true)); g.setAttribute('aoA', new T.BufferAttribute(p.ao, 1, true));
