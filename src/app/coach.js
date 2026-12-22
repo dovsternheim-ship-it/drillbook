@@ -66,11 +66,11 @@ export const Coach = {
     on('pointerdown', e => { id = e.pointerId; x0 = e.clientX; y0 = e.clientY; from = tk.yaw; moved = false; }); on('pointermove', e => { if (id !== e.pointerId) return; const dx = e.clientX - x0; if (!moved && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(e.clientY - y0)) { moved = true; try { el.setPointerCapture(id); } catch (x) {} } if (moved) { tk.yaw = from - dx * 0.55; tk.size = null; } });
     const end = () => { id = null; }; on('pointerup', end); on('pointercancel', end); el.addEventListener('click', e => { if (moved) { e.stopPropagation(); moved = false; } }, { signal: ac.signal, capture: true });
   },
-  run() { if (this.on) return; this.on = true; let last = 0, slow = 0, n = 0; const step = now => { if (!this.cur || !this.cur.clip || !this.cur.box.isConnected) { this.on = false; return; } requestAnimationFrame(step); if (document.hidden) { last = 0; return; }
+  run() { if (this.on) return; this.on = true; let last = 0, slow = 0, n = 0, warm = 40; const step = now => { if (!this.cur || !this.cur.clip || !this.cur.box.isConnected) { this.on = false; return; } requestAnimationFrame(step); if (document.hidden) { last = 0; return; }
     const dt = last ? now - last : 16; last = now; try { this.frame(this.cur, now, Math.min(0.1, dt / 1000)); } catch (e) { if (!this._warned) { this._warned = 1; console.error(e); } }
-    // a slow phone gets fewer pixels, then no shadows, rather than a stutter
-    if (dt < 200) { slow += dt; if (++n === 45) { const avg = slow / n; if (avg > 27 && this.pr > 1) { this.pr = Math.max(1, this.pr - 0.35); this.cur.size = null; } else if (avg > 36 && this.view.quality > 0) this.view.setQuality(0); n = slow = 0; } } }; requestAnimationFrame(step); },
-  pr: 2,
+    // a slow phone gets fewer pixels, then no shadows, rather than a stutter; the first frames, while things load, don't count
+    if (warm > 0) warm--; else if (dt < 200 && !window.DRILLBOOK_KEEP) { slow += dt; if (++n === 45) { const avg = slow / n; if (avg > 27 && this.pr > 1.4) { this.pr = Math.max(1.4, this.pr - 0.4); this.cur.size = null; } else if (avg > 36 && this.view.quality > 0) this.view.setQuality(0); else if (avg > 36 && this.pr > 1) { this.pr = 1; this.cur.size = null; } n = slow = 0; } } }; requestAnimationFrame(step); },
+  pr: 2.6,
   // the body at a moment of the movement
   at(tk, t) {
     const c = tk.clip; let m = tk.mir; if (c.hold == null && tk.even && Math.floor(t / c.cycle) % 2 === 1) m = !m;
@@ -82,7 +82,7 @@ export const Coach = {
     let t = tk.o.time ? tk.o.time(now) : (now - tk.t0) / 1000; if (t == null || !(t >= 0)) t = 0; if (reduced() && !tk.o.time) t *= 0.6; const a = this.at(tk, t); let S = a.S;
     // ease into and out of the starting position
     const goal = tk.still ? 1 : 0; if (tk.stillU !== goal) { const s = dt / 0.7; tk.stillU = goal > tk.stillU ? Math.min(1, tk.stillU + s) : Math.max(0, tk.stillU - s); } if (tk.stillU > 0) { const z = tk.mir ? mirror(tk.clip.S[0]) : tk.clip.S[0], u = tk.stillU * tk.stillU * (3 - 2 * tk.stillU); S = blend(S, z, u); }
-    if (tk.size !== key) { tk.size = key; v.resize(w, h, pr); const cam = tk.def.mo.cam || [40, 10], yaw = (tk.mir ? -cam[0] : cam[0]) + tk.yaw; tk.fit = fit(tk.mir ? tk.pts.map(p => [-p[0], p[1], p[2]]) : tk.pts, { yaw, pitch: cam[1] }, w / h); }
+    if (tk.size !== key) { tk.size = key; v.resize(w, h, pr); const cam = tk.def.mo.cam || [40, 10], yaw = (tk.mir ? -cam[0] : cam[0]) + tk.yaw; tk.fit = fit(tk.mir ? tk.pts.map(p => [-p[0], p[1], p[2]]) : tk.pts, { yaw, pitch: cam[1] }, w / h, tk.o.round); }
     if (tk.m !== a.m) { tk.m = a.m; v.setProps(tk.props); }
     const b = tk.o.breathe, s = now / 1000; let br = 0.5 - 0.5 * Math.cos(s * 2 * Math.PI / 3.8); if (b && tk.o.time) { const c = b.in + b.out, u = t % c; br = u < b.in ? (1 - Math.cos(Math.PI * u / b.in)) / 2 : (1 + Math.cos(Math.PI * (u - b.in) / b.out)) / 2; }
     const bl = s % 3.7, blink = bl < 0.16 ? Math.sin(Math.PI * bl / 0.16) : 0, ph = S.ph; S = this.fk(S); S.ph = ph; if (v.draw({ S, mirror: a.m, view: tk.fit, breath: br * (tk.def.mo.breathe ? 1 : 0.55), blink }) && !tk.shown) { tk.shown = true; tk.box.classList.add('live'); }
